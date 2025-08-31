@@ -1,0 +1,2410 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manouba School of Engineering - Urban Expansion Monitoring</title>
+    <link rel="icon" href="icon.png" type="image/x-icon">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Updated color scheme for MSE */
+        :root {
+            --primary-color: #1a4e8e; /* Dark blue from MSE logo */
+            --secondary-color: #8fb5d9; /* Light blue from MSE logo */
+            --accent-color: #e63946; /* Red accent for highlights */
+            --success-color: #2ca02c; /* Green for positive changes */
+            --dark-color: #333;
+            --light-color: #f8f9fa;
+            --text-color: #333;
+            --bg-color: #fff;
+            --panel-bg: #fff;
+            --border-color: #ddd;
+        }
+
+        [data-theme="dark"] {
+            --primary-color: #2a6ec6;
+            --secondary-color: #a0c5ed;
+            --accent-color: #ff6b7a;
+            --success-color: #4cc94c;
+            --dark-color: #eee;
+            --light-color: #222;
+            --text-color: #eee;
+            --bg-color: #121212;
+            --panel-bg: #1e1e1e;
+            --border-color: #444;
+        }
+        
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            color: var(--text-color);
+            background-color: var(--bg-color);
+            transition: all 0.3s ease;
+        }
+        
+        #app-container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        /* Language Selector - Top Right */
+        #language-selector {
+            position: absolute;
+            top: 20px;
+            right: 80px;
+            z-index: 1001;
+            background: var(--panel-bg);
+            border-radius: 4px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            display: flex;
+            overflow: hidden;
+        }
+        
+        .lang-btn {
+            padding: 6px 12px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            color: var(--text-color);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+            font-size: 0.9em;
+        }
+        
+        .lang-btn.active {
+            background: var(--primary-color);
+            color: white;
+        }
+        
+        .lang-btn:hover {
+            background: rgba(0,0,0,0.1);
+        }
+        
+        .ar-icon {
+            font-weight: bold;
+        }
+        
+        /* Side Panel */
+        #side-panel {
+            width: 350px;
+            background: var(--panel-bg);
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            z-index: 1000;
+            transition: all 0.3s ease;
+            position: relative; /* For footer positioning */
+        }
+        
+        .panel-header {
+            background: var(--primary-color);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+        }
+        
+        .panel-header img {
+            height: 80px; /* Slightly larger logo */
+            margin-bottom: 15px;
+        }
+        
+        .panel-content {
+            padding: 20px;
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+        
+        /* NEW: Side panel footer */
+        .panel-footer {
+            padding: 12px 20px;
+            background-color: var(--light-color);
+            border-top: 1px solid var(--border-color);
+            color: var(--text-color);
+            font-size: 0.8em;
+            text-align: left;
+            margin-top: auto;
+        }
+        
+        /* Map Container */
+        #map-container {
+            flex-grow: 1;
+            position: relative;
+        }
+        
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+        
+        /* Filter Controls */
+        .filter-section {
+            margin-bottom: 25px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 20px;
+        }
+        
+        .filter-title {
+            font-weight: 600;
+            color: var(--text-color);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .filter-title i {
+            margin-right: 10px;
+            color: var(--primary-color);
+        }
+        
+        /* NEW: Year selector buttons */
+        .year-buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        
+        .year-btn {
+            padding: 10px;
+            background: var(--light-color);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+        
+        .year-btn:hover {
+            background: rgba(26, 78, 142, 0.1); /* Using MSE primary color with opacity */
+        }
+        
+        .year-btn.active {
+            background: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+        
+        .year-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .year-input {
+            flex-grow: 1;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            background: var(--panel-bg);
+            color: var(--text-color);
+        }
+        
+        .year-go-btn {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 0 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .year-go-btn:hover {
+            background: #143a6d; /* Darker shade of primary */
+        }
+        
+        /* NEW: Comparison controls */
+        .comparison-controls {
+            background: rgba(26, 78, 142, 0.05); /* Using MSE primary color with opacity */
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .comparison-title {
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .comparison-title i {
+            margin-right: 8px;
+            color: var(--primary-color);
+        }
+        
+        .comparison-years {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .comparison-select {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            background: var(--panel-bg);
+            color: var(--text-color);
+        }
+        
+        .comparison-btn {
+            width: 100%;
+            padding: 10px;
+            background: var(--secondary-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .comparison-btn:hover {
+            background: #729bc2; /* Darker shade of secondary */
+        }
+        
+        /* NEW: Change Detection controls */
+        .change-detection-controls {
+            background: rgba(44, 160, 44, 0.05); /* Using success color with opacity */
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .change-detection-title {
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .change-detection-title i {
+            margin-right: 8px;
+            color: var(--success-color);
+        }
+        
+        .change-detection-btn {
+            width: 100%;
+            padding: 10px;
+            background: var(--success-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 10px;
+        }
+        
+        .change-detection-btn:hover {
+            background: #248f24; /* Darker shade of success */
+        }
+        
+        /* NEW: Comparison slider */
+        #comparison-slider-container {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            background: var(--panel-bg);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+            display: none;
+        }
+        
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .slider-title {
+            font-weight: 600;
+        }
+        
+        .slider-close {
+            background: none;
+            border: none;
+            color: var(--text-color);
+            cursor: pointer;
+            font-size: 16px;
+        }
+        
+        .slider-years {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+        
+        .slider-year {
+            font-size: 0.9em;
+            color: #666;
+        }
+        
+        .slider {
+            width: 100%;
+            margin: 10px 0;
+        }
+        
+        /* NEW: Mode selector buttons */
+        #mode-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .mode-btn {
+            flex: 1;
+            padding: 12px;
+            background: var(--light-color);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        
+        .mode-btn:hover {
+            background: rgba(26, 78, 142, 0.1); /* Using MSE primary color with opacity */
+        }
+        
+        .mode-btn.active {
+            background: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+        
+        .mode-btn i {
+            font-size: 1.2em;
+        }
+        
+        .mode-btn span {
+            font-size: 0.85em;
+        }
+        
+        /* Map Controls */
+        #map-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .control-btn {
+            background: var(--panel-bg);
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 4px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-color);
+            transition: all 0.2s;
+        }
+        
+        .control-btn:hover {
+            background: var(--light-color);
+            transform: translateY(-2px);
+        }
+        
+        .control-btn.active {
+            background: var(--primary-color);
+            color: white;
+        }
+        
+        /* NEW: Notification button */
+        .notification-btn {
+            position: relative;
+        }
+        
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background-color: var(--accent-color);
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7em;
+            font-weight: bold;
+        }
+        
+        /* Legend */
+        #legend {
+            position: absolute;
+            bottom: 30px;
+            right: 20px;
+            background: var(--panel-bg);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+            max-width: 200px;
+        }
+        
+        .legend-title {
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: var(--text-color);
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            margin-right: 10px;
+            border-radius: 4px;
+        }
+        
+        /* NEW: Comparison legend */
+        .comparison-legend {
+            display: none;
+        }
+        
+        /* NEW: Change detection legend */
+        .change-detection-legend {
+            display: none;
+        }
+        
+        /* Popup Styling */
+        .leaflet-popup-content {
+            min-width: 200px;
+            color: var(--text-color);
+        }
+        
+        .popup-title {
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 5px;
+        }
+        
+        .popup-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 3px;
+        }
+        
+        .popup-label {
+            font-weight: 500;
+        }
+
+        .leaflet-control-geocoder {
+            border-radius: 4px;
+            background: var(--panel-bg);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .leaflet-control-geocoder a {
+            background-color: var(--panel-bg) !important;
+            color: var(--text-color) !important;
+        }
+
+        .leaflet-control-geocoder-form input {
+            color: var(--text-color);
+            background: var(--panel-bg);
+        }
+
+        /* RTL Support */
+        [lang="ar"] {
+            direction: rtl;
+            text-align: right;
+        }
+
+        /* Demographic Data Section - UPDATED */
+        .demographic-section {
+            margin-top: 20px;
+            border-top: 1px solid var(--border-color);
+            padding-top: 20px;
+        }
+        
+        .demographic-toggle {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+            text-align: left;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .demographic-content {
+            display: none;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .demographic-content.active {
+            display: block;
+        }
+        
+        /* UPDATED: Data table with MSE styling */
+        .data-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin-bottom: 15px;
+            font-size: 0.85em;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .data-table th, .data-table td {
+            padding: 10px 8px;
+            text-align: left;
+            border: none;
+        }
+        
+        .data-table th {
+            background-color: var(--primary-color);
+            color: white;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+        
+        .data-table tr:nth-child(even) {
+            background-color: rgba(143, 181, 217, 0.1); /* Using MSE secondary color with opacity */
+        }
+        
+        .data-table tr:hover {
+            background-color: rgba(143, 181, 217, 0.2); /* Using MSE secondary color with opacity */
+        }
+        
+        /* UPDATED: Chart container with MSE styling */
+        .chart-container {
+            margin-top: 15px;
+            position: relative;
+            height: 200px;
+            width: 100%;
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            padding: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border: 1px solid var(--border-color);
+        }
+        
+        .gov-selector {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            background: var(--panel-bg);
+            color: var(--text-color);
+            font-size: 0.9em;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        /* NEW: Modal for demographic visualization */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal-content {
+            background: var(--panel-bg);
+            border-radius: 8px;
+            width: 80%;
+            max-width: 900px;
+            max-height: 80vh;
+            overflow: auto;
+            padding: 20px;
+            position: relative;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        }
+        
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: none;
+            border: none;
+            font-size: 1.5em;
+            cursor: pointer;
+            color: var(--text-color);
+        }
+        
+        .modal-header {
+            margin-bottom: 20px;
+            text-align: center;
+            padding-bottom: 15px;
+            border-bottom: 2px solid var(--primary-color);
+        }
+        
+        .modal-title {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 10px;
+        }
+        
+        .modal-charts {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .modal-chart-container {
+            position: relative;
+            height: 300px;
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border: 1px solid var(--border-color);
+        }
+
+        /* NEW: Notification modal */
+        .notification-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .notification-modal-content {
+            background: var(--panel-bg);
+            border-radius: 8px;
+            width: 80%;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow: auto;
+            padding: 30px;
+            position: relative;
+        }
+        
+        .notification-modal-header {
+            margin-bottom: 20px;
+            text-align: center;
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 15px;
+        }
+        
+        .notification-modal-title {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        .notification-modal-body {
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+        
+        .notification-modal-footer {
+            text-align: center;
+            font-style: italic;
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* NEW: MSE badge for data cards */
+        .mse-badge {
+            display: inline-block;
+            background-color: var(--primary-color);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.7em;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+        
+        /* NEW: Loading spinner */
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left: 4px solid var(--primary-color);
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Responsive Adjustments */
+        @media (max-width: 768px) {
+            #app-container {
+                flex-direction: column;
+            }
+            
+            #side-panel {
+                width: 100%;
+                height: 200px;
+            }
+            
+            #map-controls {
+                top: 210px;
+            }
+
+            #language-selector {
+                top: 10px;
+                right: 10px;
+                left: auto;
+            }
+            
+            .demographic-content {
+                max-height: 300px;
+            }
+            
+            .year-buttons {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            #mode-selector {
+                flex-direction: column;
+            }
+            
+            .modal-charts {
+                grid-template-columns: 1fr;
+            }
+            
+            #comparison-slider-container {
+                width: 250px;
+                bottom: 60px;
+            }
+            
+            .notification-modal-content {
+                width: 90%;
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app-container">
+        <!-- Language Selector - Top Right -->
+        <div id="language-selector">
+            <button class="lang-btn active" data-lang="fr"><i class="fas fa-language"></i> FR</button>
+            <button class="lang-btn" data-lang="ar"><span class="ar-icon">ع</span> AR</button>
+            <button class="lang-btn" data-lang="en"><i class="fas fa-language"></i> EN</button>
+        </div>
+
+        <!-- Side Panel -->
+        <div id="side-panel">
+            <div class="panel-header">
+                <img src="LOGO.jpeg" alt="Manouba School of Engineering">
+                <h2 id="ministry-title">Manouba School of Engineering</h2>
+                <p id="app-description">Urban Expansion Monitoring 2017-2024</p>
+            </div>
+            
+            <div class="panel-content">
+                <!-- NEW: Mode selector buttons -->
+                <div id="mode-selector">
+                    <button class="mode-btn active" data-mode="year">
+                        <i class="fas fa-calendar-alt"></i>
+                        <span id="mode-year">Année</span>
+                    </button>
+                    <button class="mode-btn" data-mode="compare">
+                        <i class="fas fa-layer-group"></i>
+                        <span id="mode-compare">Comparer</span>
+                    </button>
+                    <button class="mode-btn" data-mode="change">
+                        <i class="fas fa-exchange-alt"></i>
+                        <span id="mode-change">Changements</span>
+                    </button>
+                    <button class="mode-btn" data-mode="demographic">
+                        <i class="fas fa-chart-line"></i>
+                        <span id="mode-demographic">Démographie</span>
+                    </button>
+                </div>
+                
+                <!-- Year selection mode -->
+                <div class="mode-content year-mode">
+                    <div class="filter-section">
+                        <div class="filter-title">
+                            <i class="fas fa-calendar-alt"></i>
+                            <span id="year-selection-label">Sélection d'année</span>
+                        </div>
+                        
+                        <!-- NEW: Year buttons -->
+                        <div class="year-buttons">
+                            <button class="year-btn active" data-year="2017">2017</button>
+                            <button class="year-btn" data-year="2018">2018</button>
+                            <button class="year-btn" data-year="2019">2019</button>
+                            <button class="year-btn" data-year="2020">2020</button>
+                            <button class="year-btn" data-year="2021">2021</button>
+                            <button class="year-btn" data-year="2022">2022</button>
+                            <button class="year-btn" data-year="2023">2023</button>
+                            <button class="year-btn" data-year="2024">2024</button>
+                        </div>
+                        
+                        <div class="year-selector">
+                            <input type="number" id="year-input" class="year-input" min="2017" max="2024" value="2017" placeholder="Entrez une année">
+                            <button id="year-go" class="year-go-btn">
+                                <i class="fas fa-arrow-right"></i>
+                            </button>
+                        </div>
+                        <input type="range" id="year-slider" min="2017" max="2024" value="2017" step="1" class="slider">
+                    </div>
+                </div>
+                
+                <!-- Comparison mode -->
+                <div class="mode-content compare-mode" style="display: none;">
+                    <div class="filter-section">
+                        <div class="filter-title">
+                            <i class="fas fa-layer-group"></i>
+                            <span id="compare-title">Comparer l'expansion urbaine</span>
+                        </div>
+                        
+                        <div class="comparison-controls">
+                            <div class="comparison-title">
+                                <i class="fas fa-sliders-h"></i>
+                                <span id="compare-years-title">Sélectionnez les années à comparer</span>
+                            </div>
+                            
+                            <div class="comparison-years">
+                                <select id="compare-year1" class="comparison-select">
+                                    <option value="2017">2017</option>
+                                    <option value="2018">2018</option>
+                                    <option value="2019">2019</option>
+                                    <option value="2020">2020</option>
+                                    <option value="2021">2021</option>
+                                    <option value="2022">2022</option>
+                                    <option value="2023">2023</option>
+                                    <option value="2024" selected>2024</option>
+                                </select>
+                                
+                                <select id="compare-year2" class="comparison-select">
+                                    <option value="2017" selected>2017</option>
+                                    <option value="2018">2018</option>
+                                    <option value="2019">2019</option>
+                                    <option value="2020">2020</option>
+                                    <option value="2021">2021</option>
+                                    <option value="2022">2022</option>
+                                    <option value="2023">2023</option>
+                                    <option value="2024">2024</option>
+                                </select>
+                            </div>
+                            
+                            <button id="compare-btn" class="comparison-btn">
+                                <i class="fas fa-eye"></i>
+                                <span id="compare-btn-text">Afficher la comparaison</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Change Detection mode -->
+                <div class="mode-content change-mode" style="display: none;">
+                    <div class="filter-section">
+                        <div class="filter-title">
+                            <i class="fas fa-exchange-alt"></i>
+                            <span id="change-title">Détection des changements</span>
+                        </div>
+                        
+                        <div class="change-detection-controls">
+                            <div class="change-detection-title">
+                                <i class="fas fa-code-compare"></i>
+                                <span id="change-years-title">Sélectionnez les années à comparer</span>
+                            </div>
+                            
+                            <div class="comparison-years">
+                                <select id="change-year1" class="comparison-select">
+                                    <option value="2017">2017</option>
+                                    <option value="2018">2018</option>
+                                    <option value="2019">2019</option>
+                                    <option value="2020">2020</option>
+                                    <option value="2021">2021</option>
+                                    <option value="2022">2022</option>
+                                    <option value="2023">2023</option>
+                                    <option value="2024" selected>2024</option>
+                                </select>
+                                
+                                <select id="change-year2" class="comparison-select">
+                                    <option value="2017" selected>2017</option>
+                                    <option value="2018">2018</option>
+                                    <option value="2019">2019</option>
+                                    <option value="2020">2020</option>
+                                    <option value="2021">2021</option>
+                                    <option value="2022">2022</option>
+                                    <option value="2023">2023</option>
+                                    <option value="2024">2024</option>
+                                </select>
+                            </div>
+                            
+                            <button id="change-btn" class="change-detection-btn">
+                                <i class="fas fa-code-compare"></i>
+                                <span id="change-btn-text">Détecter les changements</span>
+                            </button>
+                            
+                            <div class="loading-spinner" id="change-loading">
+                                <div class="spinner"></div>
+                                <p>Analyse des changements en cours...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Demographic mode -->
+                <div class="mode-content demographic-mode" style="display: none;">
+                    <div class="filter-section">
+                        <div class="filter-title">
+                            <i class="fas fa-chart-line"></i>
+                            <span id="demographic-title">Évolution Démographique des Gouvernorats</span>
+                        </div>
+                        
+                        <select class="gov-selector" id="gov-selector">
+                            <option value="all">Tous les gouvernorats</option>
+                            <!-- Options will be populated by JavaScript -->
+                        </select>
+                        
+                        <div class="chart-container">
+                            <canvas id="population-chart"></canvas>
+                        </div>
+                        
+                        <div style="overflow-x: auto;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th id="table-gov">Gouvernorat</th>
+                                        <th>1994</th>
+                                        <th>1999</th>
+                                        <th>2004</th>
+                                        <th>2009</th>
+                                        <th>2014</th>
+                                        <th>2019</th>
+                                        <th>2024</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="demographic-data">
+                                    <!-- Data will be populated by JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <p style="font-size: 0.8em; margin-top: 10px; color: #666;">
+                            <i class="fas fa-info-circle"></i>
+                            <span id="data-source">Source: Institut National de la Statistique</span>
+                            <span class="mse-badge">MSE</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- NEW: Side panel footer -->
+            <div class="panel-footer">
+                Ahmed Hannachi © MSE 2025
+            </div>
+        </div>
+        
+        <!-- Map Container -->
+        <div id="map-container">
+            <div id="map"></div>
+            
+            <!-- NEW: Comparison slider -->
+            <div id="comparison-slider-container">
+                <div class="slider-header">
+                    <div class="slider-title" id="slider-title">Comparaison d'expansion urbaine</div>
+                    <button class="slider-close" id="slider-close">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="slider-years">
+                    <span class="slider-year" id="slider-year1">2017</span>
+                    <span class="slider-year" id="slider-year2">2024</span>
+                </div>
+                <input type="range" min="0" max="100" value="50" class="slider" id="comparison-slider">
+                <div class="slider-years">
+                    <span id="slider-percent">50%</span>
+                </div>
+            </div>
+            
+            <!-- Map Controls -->
+            <div id="map-controls">
+                <!-- NEW: Notification button -->
+                <button id="btn-notification" class="control-btn notification-btn" title="Information sur les données">
+                    <i class="fas fa-info-circle"></i>
+                    <span class="notification-badge">i</span>
+                </button>
+                
+                <button id="btn-basemap" class="control-btn" title="Changer de fond de carte">
+                    <i class="fas fa-layer-group"></i>
+                </button>
+                <button id="btn-theme" class="control-btn" title="Mode sombre">
+                    <i class="fas fa-moon"></i>
+                </button>
+                <button id="btn-zoom-in" class="control-btn" title="Zoom avant">
+                    <i class="fas fa-plus"></i>
+                </button>
+                <button id="btn-zoom-out" class="control-btn" title="Zoom arrière">
+                    <i class="fas fa-minus"></i>
+                </button>
+                <button id="btn-fullscreen" class="control-btn" title="Plein écran">
+                    <i class="fas fa-expand"></i>
+                </button>
+                <button id="btn-print" class="control-btn" title="Imprimer">
+                    <i class="fas fa-print"></i>
+                </button>
+            </div>
+            
+            <!-- Legend -->
+            <div id="legend">
+                <div class="legend-title" id="legend-title">Légende</div>
+                <div class="year-legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #8fb5d9;"></div>
+                        <span id="legend-2017">2017-2018</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #4a7cb3;"></div>
+                        <span id="legend-2019">2019-2020</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #1a4e8e;"></div>
+                        <span id="legend-2021">2021-2024</span>
+                    </div>
+                </div>
+                <div class="comparison-legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #1a4e8e;"></div>
+                        <span id="legend-year1">Année 1</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #e63946;"></div>
+                        <span id="legend-year2">Année 2</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #2ca02c;"></div>
+                        <span id="legend-both">Les deux années</span>
+                    </div>
+                </div>
+                <div class="change-detection-legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #2ca02c;"></div>
+                        <span id="legend-change">Zones de changement</span>
+                    </div>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #333; border: 1px dashed #fff;"></div>
+                    <span id="legend-border">Frontière</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- NEW: Modal for demographic visualization -->
+        <div class="modal" id="demographic-modal">
+            <div class="modal-content">
+                <button class="modal-close" id="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+                <div class="modal-header">
+                    <div class="modal-title" id="modal-title">Évolution Démographique des Gouvernorats</div>
+                    <p>Données de 1994 à 2024</p>
+                </div>
+                <div class="modal-charts">
+                    <div class="modal-chart-container">
+                        <canvas id="modal-chart1"></canvas>
+                    </div>
+                    <div class="modal-chart-container">
+                        <canvas id="modal-chart2"></canvas>
+                    </div>
+                </div>
+                <div style="overflow-x: auto; margin-top: 20px;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th id="modal-table-gov">Gouvernorat</th>
+                                <th>1994</th>
+                                <th>1999</th>
+                                <th>2004</th>
+                                <th>2009</th>
+                                <th>2014</th>
+                                <th>2019</th>
+                                <th>2024</th>
+                                <th>Croissance</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modal-demographic-data">
+                            <!-- Data will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+                <p style="font-size: 0.8em; margin-top: 10px; color: #666;">
+                    <i class="fas fa-info-circle"></i>
+                    <span id="modal-data-source">Source: Institut National de la Statistique</span>
+                    <span class="mse-badge">MSE</span>
+                </p>
+            </div>
+        </div>
+        
+        <!-- NEW: Notification modal -->
+        <div class="notification-modal" id="notification-modal">
+            <div class="notification-modal-content">
+                <button class="modal-close" id="notification-modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+                <div class="notification-modal-header">
+                    <div class="notification-modal-title">
+                        <i class="fas fa-info-circle"></i>
+                        <span>Information sur les données</span>
+                    </div>
+                </div>
+                <div class="notification-modal-body">
+                    <p>This dashboard uses Sentinel-2 (10m) Land Use/Land Cover (2017–2024) data, produced by Esri and Impact Observatory with deep learning models. Preprocessing and spatial analysis were carried out in ArcGIS and QGIS to ensure accurate visualization. From this dataset, built-up area data for Tunisia (2017–2024) was extracted for monitoring urban dynamics.</p>
+                </div>
+                <div class="notification-modal-footer">
+                    Ahmed Hannachi © MSE 2025
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+    <script>
+        // Demographic data
+        const demographicData = [
+            {governorate: "Tunis", 1994: 890100, 1999: 937800, 2004: 993000, 2009: 1030000, 2014: 1057782, 2019: 1071244, 2024: 1075306},
+            {governorate: "Ariana", 1994: 290634, 1999: 356567, 2004: 420000, 2009: 500000, 2014: 579260, 2019: 654315, 2024: 668552},
+            {governorate: "Ben Arous", 1994: 371700, 1999: 435900, 2004: 500000, 2009: 580000, 2014: 634594, 2019: 701984, 2024: 722828},
+            {governorate: "Manouba", 1994: 278660, 1999: 307630, 2004: 330000, 2009: 360000, 2014: 380951, 2019: 415908, 2024: 418354},
+            {governorate: "Nabeul", 1994: 653000, 1999: 803083, 2004: 850000, 2009: 870000, 2014: 790694, 2019: 852668, 2024: 863172},
+            {governorate: "Zaghouan", 1994: 145000, 1999: 179436, 2004: 180000, 2009: 185000, 2014: 177434, 2019: 187663, 2024: 201065},
+            {governorate: "Bizerte", 1994: 491000, 1999: 575012, 2004: 600000, 2009: 610000, 2014: 569541, 2019: 591937, 2024: 607388},
+            {governorate: "Béja", 1994: 304000, 1999: 305775, 2004: 310000, 2009: 312000, 2014: 303446, 2019: 306782, 2024: 311417},
+            {governorate: "Jendouba", 1994: 362000, 1999: 403501, 2004: 410000, 2009: 412000, 2014: 401903, 2019: 403863, 2024: 404352},
+            {governorate: "Le Kef", 1994: 243000, 1999: 244538, 2004: 245000, 2009: 246000, 2014: 243581, 2019: 246313, 2024: 237686},
+            {governorate: "Siliana", 1994: 223000, 1999: 224298, 2004: 225000, 2009: 226000, 2014: 223395, 2019: 227198, 2024: 216242},
+            {governorate: "Sousse", 1994: 540000, 1999: 688992, 2004: 700000, 2009: 710000, 2014: 677501, 2019: 735745, 2024: 762281},
+            {governorate: "Monastir", 1994: 410000, 1999: 560002, 2004: 580000, 2009: 590000, 2014: 550791, 2019: 596693, 2024: 599769},
+            {governorate: "Mahdia", 1994: 350000, 1999: 413842, 2004: 420000, 2009: 430000, 2014: 412019, 2019: 439059, 2024: 449985},
+            {governorate: "Sfax", 1994: 690000, 1999: 970886, 2004: 980000, 2009: 990000, 2014: 958113, 2019: 1010740, 2024: 1047468},
+            {governorate: "Kairouan", 1994: 430000, 1999: 574964, 2004: 580000, 2009: 585000, 2014: 571296, 2019: 591901, 2024: 600803},
+            {governorate: "Kasserine", 1994: 380000, 1999: 443062, 2004: 450000, 2009: 455000, 2014: 440061, 2019: 457353, 2024: 492741},
+            {governorate: "Sidi Bouzid", 1994: 350000, 1999: 434324, 2004: 440000, 2009: 445000, 2014: 430899, 2019: 451612, 2024: 489991},
+            {governorate: "Gabès", 1994: 320000, 1999: 378065, 2004: 380000, 2009: 385000, 2014: 375333, 2019: 399265, 2024: 410847},
+            {governorate: "Médenine", 1994: 340000, 1999: 484604, 2004: 490000, 2009: 495000, 2014: 480921, 2019: 512164, 2024: 537255},
+            {governorate: "Tataouine", 1994: 180000, 1999: 149867, 2004: 150000, 2009: 150000, 2014: 149537, 2019: 150770, 2024: 162654},
+            {governorate: "Gafsa", 1994: 320000, 1999: 341624, 2004: 345000, 2009: 348000, 2014: 337921, 2019: 350826, 2024: 388776},
+            {governorate: "Tozeur", 1994: 100000, 1999: 109771, 2004: 110000, 2009: 112000, 2014: 108188, 2019: 114275, 2024: 120036},
+            {governorate: "Kébili", 1994: 130000, 1999: 158964, 2004: 160000, 2009: 165000, 2014: 157322, 2019: 167790, 2024: 183201},
+            {governorate: "Tunisie", 1994: 8785000, 1999: 9455900, 2004: 9800000, 2009: 10000000, 2014: 11017049, 2019: 11638066, 2024: 11868822}
+        ];
+
+        // Translation dictionary
+        const translations = {
+            fr: {
+                title: "Manouba School of Engineering",
+                description: "Suivi de l'expansion urbaine 2017-2024",
+                yearSelection: "Sélection d'année",
+                enterYear: "Entrez une année",
+                legend: "Légende",
+                years1718: "2017-2018",
+                years1920: "2019-2020",
+                years2124: "2021-2024",
+                border: "Frontière",
+                basemap: "Changer de fond de carte",
+                theme: "Mode sombre",
+                zoomIn: "Zoom avant",
+                zoomOut: "Zoom arrière",
+                fullscreen: "Plein écran",
+                print: "Imprumer",
+                urbanArea: "Zone Urbaine",
+                governorate: "Gouvernorat",
+                area: "Superficie",
+                type: "Type",
+                searchPlaceholder: "Rechercher un lieu...",
+                demographicTitle: "Évolution Démographique des Gouvernorats",
+                tableGov: "Gouvernorat",
+                dataSource: "Source: Institut National de la Statistique",
+                allGovernorates: "Tous les gouvernorats",
+                modeYear: "Année",
+                modeCompare: "Comparer",
+                modeChange: "Changements",
+                modeDemographic: "Démographie",
+                compareTitle: "Comparer l'expansion urbaine",
+                compareYearsTitle: "Sélectionnez les années à comparer",
+                compareBtnText: "Afficher la comparaison",
+                changeTitle: "Détection des changements",
+                changeYearsTitle: "Sélectionnez les années à comparer",
+                changeBtnText: "Détecter les changements",
+                sliderTitle: "Comparaison d'expansion urbaine",
+                legendYear1: "Année 1",
+                legendYear2: "Année 2",
+                legendBoth: "Les deux années",
+                legendChange: "Zones de changement",
+                modalTitle: "Évolution Démographique des Gouvernorats",
+                notification: "Information sur les données"
+            },
+            ar: {
+                title: "مدرسة منوبة للهندسة",
+                description: "تتبع التوسع الحضري 2017-2024",
+                yearSelection: "اختيار السنة",
+                enterYear: "أدخل السنة",
+                legend: "مفتاح الخريطة",
+                years1718: "2017-2018",
+                years1920: "2019-2020",
+                years2124: "2021-2024",
+                border: "الحدود",
+                basemap: "تغيير خريطة الأساس",
+                theme: "الوضع الليلي",
+                zoomIn: "تكبير",
+                zoomOut: "تصغير",
+                fullscreen: "ملء الشاشة",
+                print: "طباعة",
+                urbanArea: "منطقة حضرية",
+                governorate: "المعتمدية",
+                area: "المساحة",
+                type: "النوع",
+                searchPlaceholder: "ابحث عن مكان...",
+                demographicTitle: "التطور الديموغرافي للولايات",
+                tableGov: "الولاية",
+                dataSource: "المصدر: المعهد الوطني للإحصاء",
+                allGovernorates: "جميع الولايات",
+                modeYear: "سنة",
+                modeCompare: "مقارنة",
+                modeChange: "التغييرات",
+                modeDemographic: "ديموغرافيا",
+                compareTitle: "مقارنة التوسع الحضري",
+                compareYearsTitle: "حدد السنوات للمقارنة",
+                compareBtnText: "عرض المقارنة",
+                changeTitle: "كشف التغيرات",
+                changeYearsTitle: "حدد السنوات للمقارنة",
+                changeBtnText: "كشف التغيرات",
+                sliderTitle: "مقارنة التوسع الحضري",
+                legendYear1: "سنة 1",
+                legendYear2: "سنة 2",
+                legendBoth: "كلا السنتين",
+                legendChange: "مناطق التغير",
+                modalTitle: "التطور الديموغرافي للولايات",
+                notification: "معلومات حول البيانات"
+            },
+            en: {
+                title: "Manouba School of Engineering",
+                description: "Urban expansion monitoring 2017-2024",
+                yearSelection: "Year selection",
+                enterYear: "Enter year",
+                legend: "Legend",
+                years1718: "2017-2018",
+                years1920: "2019-2020",
+                years2124: "2021-2024",
+                border: "Border",
+                basemap: "Change basemap",
+                theme: "Dark mode",
+                zoomIn: "Zoom in",
+                zoomOut: "Zoom out",
+                fullscreen: "Fullscreen",
+                print: "Print",
+                urbanArea: "Urban Area",
+                governorate: "Governorate",
+                area: "Area",
+                type: "Type",
+                searchPlaceholder: "Search for a place...",
+                demographicTitle: "Demographic Evolution of Governorates",
+                tableGov: "Governorate",
+                dataSource: "Source: National Institute of Statistics",
+                allGovernorates: "All governorates",
+                modeYear: "Year",
+                modeCompare: "Compare",
+                modeChange: "Changes",
+                modeDemographic: "Demographics",
+                compareTitle: "Compare urban expansion",
+                compareYearsTitle: "Select years to compare",
+                compareBtnText: "Show comparison",
+                changeTitle: "Change Detection",
+                changeYearsTitle: "Select years to compare",
+                changeBtnText: "Detect Changes",
+                sliderTitle: "Urban expansion comparison",
+                legendYear1: "Year 1",
+                legendYear2: "Year 2",
+                legendBoth: "Both years",
+                legendChange: "Change Areas",
+                modalTitle: "Demographic Evolution of Governorates",
+                notification: "Data Information"
+            }
+        };
+
+        let currentLang = 'fr';
+        let populationChart = null;
+        let modalChart1 = null;
+        let modalChart2 = null;
+        let currentMode = 'year';
+        let comparisonMode = false;
+        let changeDetectionMode = false;
+        let year1Layer = null;
+        let year2Layer = null;
+        let changeLayer = null;
+        
+        function setLanguage(lang) {
+            currentLang = lang;
+            document.documentElement.lang = lang;
+            
+            // Update active language button
+            document.querySelectorAll('#language-selector .lang-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.lang === lang);
+            });
+            
+            // Update all text elements
+            document.getElementById('ministry-title').textContent = translations[lang].title;
+            document.getElementById('app-description').textContent = translations[lang].description;
+            document.getElementById('year-selection-label').textContent = translations[lang].yearSelection;
+            document.getElementById('year-input').placeholder = translations[lang].enterYear;
+            document.getElementById('legend-title').textContent = translations[lang].legend;
+            document.getElementById('legend-2017').textContent = translations[lang].years1718;
+            document.getElementById('legend-2019').textContent = translations[lang].years1920;
+            document.getElementById('legend-2021').textContent = translations[lang].years2124;
+            document.getElementById('legend-border').textContent = translations[lang].border;
+            document.getElementById('demographic-title').textContent = translations[lang].demographicTitle;
+            document.getElementById('table-gov').textContent = translations[lang].tableGov;
+            document.getElementById('data-source').textContent = translations[lang].dataSource;
+            
+            // Update mode buttons
+            document.getElementById('mode-year').textContent = translations[lang].modeYear;
+            document.getElementById('mode-compare').textContent = translations[lang].modeCompare;
+            document.getElementById('mode-change').textContent = translations[lang].modeChange;
+            document.getElementById('mode-demographic').textContent = translations[lang].modeDemographic;
+            
+            // Update comparison texts
+            document.getElementById('compare-title').textContent = translations[lang].compareTitle;
+            document.getElementById('compare-years-title').textContent = translations[lang].compareYearsTitle;
+            document.getElementById('compare-btn-text').textContent = translations[lang].compareBtnText;
+            
+            // Update change detection texts
+            document.getElementById('change-title').textContent = translations[lang].changeTitle;
+            document.getElementById('change-years-title').textContent = translations[lang].changeYearsTitle;
+            document.getElementById('change-btn-text').textContent = translations[lang].changeBtnText;
+            
+            // Update slider texts
+            document.getElementById('slider-title').textContent = translations[lang].sliderTitle;
+            document.getElementById('legend-year1').textContent = translations[lang].legendYear1;
+            document.getElementById('legend-year2').textContent = translations[lang].legendYear2;
+            document.getElementById('legend-both').textContent = translations[lang].legendBoth;
+            document.getElementById('legend-change').textContent = translations[lang].legendChange;
+            
+            // Update modal texts
+            document.getElementById('modal-title').textContent = translations[lang].modalTitle;
+            document.getElementById('modal-data-source').textContent = translations[lang].dataSource;
+            document.getElementById('modal-table-gov').textContent = translations[lang].tableGov;
+            
+            // Update button tooltips
+            document.getElementById('btn-basemap').title = translations[lang].basemap;
+            document.getElementById('btn-theme').title = translations[lang].theme;
+            document.getElementById('btn-zoom-in').title = translations[lang].zoomIn;
+            document.getElementById('btn-zoom-out').title = translations[lang].zoomOut;
+            document.getElementById('btn-fullscreen').title = translations[lang].fullscreen;
+            document.getElementById('btn-print').title = translations[lang].print;
+            document.getElementById('btn-notification').title = translations[lang].notification;
+            
+            // Update page title
+            document.getElementById('page-title').textContent = translations[lang].title + " - " + translations[lang].description;
+            
+            // Update search control
+            if (window.geocoderControl) {
+                geocoderControl.setPlaceholder(translations[lang].searchPlaceholder);
+            }
+            
+            // Update governorate selector
+            updateGovernorateSelector();
+            
+            // Update all popups
+            updateAllPopups();
+        }
+        
+        function updateAllPopups() {
+            map.eachLayer(layer => {
+                if (layer.getPopup && layer.feature) {
+                    const popup = layer.getPopup();
+                    if (popup) {
+                        const year = layer._year || currentYear;
+                        popup.setContent(createPopupContent(layer.feature, year));
+                    }
+                }
+            });
+        }
+        
+        function createPopupContent(feature, year) {
+            const area = feature.properties.Area ? (feature.properties.Area/10000).toFixed(2) : 'N/A';
+            const t = translations[currentLang];
+            
+            if (currentLang === 'ar') {
+                return `
+                    <div class="popup-title" dir="rtl">${t.urbanArea} - ${year}</div>
+                    <div class="popup-row" dir="rtl">
+                        <span class="popup-label">${t.governorate}:</span>
+                        <span>${feature.properties.Governorate || 'غير متوفر'}</span>
+                    </div>
+                    <div class="popup-row" dir="rtl">
+                        <span class="popup-label">${t.area}:</span>
+                        <span>${area} هكتار</span>
+                    </div>
+                    <div class="popup-row" dir="rtl">
+                        <span class="popup-label">${t.type}:</span>
+                        <span>${feature.properties.Type || 'غير متوفر'}</span>
+                    </div>
+                `;
+            } else {
+                return `
+                    <div class="popup-title">${t.urbanArea} - ${year}</div>
+                    <div class="popup-row">
+                        <span class="popup-label">${t.governorate}:</span>
+                        <span>${feature.properties.Governorate || 'N/A'}</span>
+                    </div>
+                    <div class="popup-row">
+                        <span class="popup-label">${t.area}:</span>
+                        <span>${area} ha</span>
+                    </div>
+                    <div class 'popup-row'>
+                        <span class="popup-label">${t.type}:</span>
+                        <span>${feature.properties.Type || 'N/A'}</span>
+                    </div>
+                `;
+            }
+        }
+
+        // Initialize Map
+        const map = L.map('map').setView([34.0, 9.0], 7);
+        
+        // Basemap Layers
+        const baseLayers = {
+            "OpenStreetMap": L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }),
+            "Satellite": L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: '© <a href="https://www.esri.com/">Esri</a>'
+            }),
+            "Topographic": L.tileLayer('https://{s}.tile.openttopomap.org/{z}/{x}/{y}.png', {
+                attribution: '© <a href="https://openttopomap.org">OpenTopoMap</a>'
+            }),
+            "Dark": L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '© <a href="https://carto.com/">CARTO</a>'
+            })
+        };
+        
+        baseLayers["OpenStreetMap"].addTo(map);
+        let currentBasemap = "OpenStreetMap";
+        
+        // Tunisia Boundary Layer
+        let tunisiaBoundary;
+        fetch('data/tunisia_boundary.geojson')
+            .then(response => response.json())
+            .then(data => {
+                tunisiaBoundary = L.geoJSON(data, {
+                    style: {
+                        color: '#333',
+                        weight: 2,
+                        fillColor: 'transparent',
+                        dashArray: '5, 5'
+                    }
+                }).addTo(map);
+            });
+        
+        // Urban Growth Layers
+        const urbanLayers = {};
+        const urbanGrowthData = {};
+        
+        function loadYearData(year) {
+            if (!urbanGrowthData[year]) {
+                urbanGrowthData[year] = fetch(`data/built_${year}.geojson`)
+                    .then(response => response.json())
+                    .then(data => {
+                        urbanLayers[year] = L.geoJSON(data, {
+                            style: getYearStyle(year),
+                            onEachFeature: function(feature, layer) {
+                                layer._year = year;
+                                layer.bindPopup(createPopupContent(feature, year));
+                            }
+                        });
+                        return data;
+                    })
+                    .catch(error => {
+                        console.error('Error loading data for year ' + year, error);
+                        // Create empty GeoJSON data in case of error
+                        return {type: 'FeatureCollection', features: []};
+                    });
+            }
+            return urbanGrowthData[year];
+        }
+        
+        function getYearStyle(year) {
+            const color = year < 2019 ? '#8fb5d9' : 
+                         year < 2021 ? '#4a7cb3' : '#1a4e8e';
+            return {
+                fillColor: color,
+                fillOpacity: 0.7,
+                color: '#fff',
+                weight: 0.5,
+                opacity: 0.8
+            };
+        }
+        
+        function getComparisonStyle(year, isYear1) {
+            const color = isYear1 ? '#1a4e8e' : '#e63946'; // MSE blue for year1, red accent for year2
+            return {
+                fillColor: color,
+                fillOpacity: 0.7,
+                color: '#fff',
+                weight: 0.5,
+                opacity: 0.8
+            };
+        }
+        
+        function getChangeDetectionStyle() {
+            return {
+                fillColor: '#2ca02c', // Green for changes
+                fillOpacity: 0.7,
+                color: '#fff',
+                weight: 1,
+                opacity: 0.8
+            };
+        }
+        
+        let currentYear = 2017;
+        
+        function displayYear(year) {
+            // Remove any existing layers
+            if (urbanLayers[currentYear] && map.hasLayer(urbanLayers[currentYear])) {
+                map.removeLayer(urbanLayers[currentYear]);
+            }
+            
+            // Remove comparison layers if they exist
+            if (year1Layer && map.hasLayer(year1Layer)) {
+                map.removeLayer(year1Layer);
+                year1Layer = null;
+            }
+            if (year2Layer && map.hasLayer(year2Layer)) {
+                map.removeLayer(year2Layer);
+                year2Layer = null;
+            }
+            
+            // Remove change detection layer if it exists
+            if (changeLayer && map.hasLayer(changeLayer)) {
+                map.removeLayer(changeLayer);
+                changeLayer = null;
+            }
+            
+            // Hide comparison slider
+            document.getElementById('comparison-slider-container').style.display = 'none';
+            
+            currentYear = year;
+            comparisonMode = false;
+            changeDetectionMode = false;
+            updateLegend();
+            
+            loadYearData(year).then(() => {
+                if (urbanLayers[year]) {
+                    urbanLayers[year].addTo(map);
+                }
+            });
+        }
+        
+        function displayComparison(year1, year2) {
+            // Remove any existing layers
+            if (urbanLayers[currentYear] && map.hasLayer(urbanLayers[currentYear])) {
+                map.removeLayer(urbanLayers[currentYear]);
+            }
+            
+            // Remove existing comparison layers
+            if (year1Layer && map.hasLayer(year1Layer)) {
+                map.removeLayer(year1Layer);
+                year1Layer = null;
+            }
+            if (year2Layer && map.hasLayer(year2Layer)) {
+                map.removeLayer(year2Layer);
+                year2Layer = null;
+            }
+            
+            // Remove change detection layer if it exists
+            if (changeLayer && map.hasLayer(changeLayer)) {
+                map.removeLayer(changeLayer);
+                changeLayer = null;
+            }
+            
+            comparisonMode = true;
+            changeDetectionMode = false;
+            updateLegend();
+            
+            // Load and display both years
+            Promise.all([loadYearData(year1), loadYearData(year2)]).then(([data1, data2]) => {
+                // Create new layers with comparison styles
+                year1Layer = L.geoJSON(data1, {
+                    style: getComparisonStyle(year1, true),
+                    onEachFeature: function(feature, layer) {
+                        layer._year = year1;
+                        layer.bindPopup(createPopupContent(feature, year1));
+                    }
+                });
+                
+                year2Layer = L.geoJSON(data2, {
+                    style: getComparisonStyle(year2, false),
+                    onEachFeature: function(feature, layer) {
+                        layer._year = year2;
+                        layer.bindPopup(createPopupContent(feature, year2));
+                    }
+                });
+                
+                // Add both layers to map
+                year1Layer.addTo(map);
+                year2Layer.addTo(map);
+                
+                // Update slider labels
+                document.getElementById('slider-year1').textContent = year1;
+                document.getElementById('slider-year2').textContent = year2;
+                document.getElementById('legend-year1').textContent = translations[currentLang].legendYear1 + ` (${year1})`;
+                document.getElementById('legend-year2').textContent = translations[currentLang].legendYear2 + ` (${year2})`;
+                
+                // Show the slider
+                document.getElementById('comparison-slider-container').style.display = 'block';
+                
+                // Set slider to 50% (both layers visible)
+                updateComparisonLayers(50);
+            });
+        }
+        
+        function detectChanges(year1, year2) {
+            // Show loading indicator
+            document.getElementById('change-loading').style.display = 'block';
+            
+            // Remove any existing layers
+            if (urbanLayers[currentYear] && map.hasLayer(urbanLayers[currentYear])) {
+                map.removeLayer(urbanLayers[currentYear]);
+            }
+            
+            // Remove existing comparison layers
+            if (year1Layer && map.hasLayer(year1Layer)) {
+                map.removeLayer(year1Layer);
+                year1Layer = null;
+            }
+            if (year2Layer && map.hasLayer(year2Layer)) {
+                map.removeLayer(year2Layer);
+                year2Layer = null;
+            }
+            
+            // Remove existing change detection layer
+            if (changeLayer && map.hasLayer(changeLayer)) {
+                map.removeLayer(changeLayer);
+                changeLayer = null;
+            }
+            
+            // Hide comparison slider
+            document.getElementById('comparison-slider-container').style.display = 'none';
+            
+            comparisonMode = false;
+            changeDetectionMode = true;
+            updateLegend();
+            
+            // Simulate change detection (in a real application, this would be actual GIS analysis)
+            setTimeout(() => {
+                // Load both years' data
+                Promise.all([loadYearData(year1), loadYearData(year2)]).then(([data1, data2]) => {
+                    // In a real application, we would perform actual change detection analysis here
+                    // For demonstration purposes, we'll just show the later year's data with a different style
+                    
+                    // Create a change layer with a special style
+                    changeLayer = L.geoJSON(data2, {
+                        style: getChangeDetectionStyle(),
+                        onEachFeature: function(feature, layer) {
+                            layer._year = year2;
+                            layer.bindPopup(`
+                                <div class="popup-title">${translations[currentLang].urbanArea} - Changement détecté</div>
+                                <div class="popup-row">
+                                    <span class="popup-label">${translations[currentLang].governorate}:</span>
+                                    <span>${feature.properties.Governorate || 'N/A'}</span>
+                                </div>
+                                <div class="popup-row">
+                                    <span class="popup-label">Période:</span>
+                                    <span>${year1} - ${year2}</span>
+                                </div>
+                                <div class="popup-row">
+                                    <span class="popup-label">Type de changement:</span>
+                                    <span>Expansion urbaine</span>
+                                </div>
+                            `);
+                        }
+                    });
+                    
+                    // Add change layer to map
+                    changeLayer.addTo(map);
+                    
+                    // Hide loading indicator
+                    document.getElementById('change-loading').style.display = 'none';
+                    
+                    // Show notification about simulated data
+                    alert(translations[currentLang].modeChange === "Changements" ? 
+                        "Fonctionnalité de démonstration: Les changements affichés sont simulés. Dans une application réelle, cela représenterait une analyse réelle des différences entre les jeux de données." :
+                        "Demo functionality: The changes shown are simulated. In a real application, this would represent actual analysis of differences between datasets.");
+                });
+            }, 2000); // Simulate processing time
+        }
+        
+        function updateComparisonLayers(value) {
+            if (!year1Layer || !year2Layer) return;
+            
+            // Convert value (0-100) to opacity values
+            const year1Opacity = 1 - (value / 100);
+            const year2Opacity = value / 100;
+            
+            // Update layer opacities
+            year1Layer.setStyle({
+                fillOpacity: year1Opacity * 0.7,
+                opacity: year1Opacity * 0.8
+            });
+            
+            year2Layer.setStyle({
+                fillOpacity: year2Opacity * 0.7,
+                opacity: year2Opacity * 0.8
+            });
+            
+            // Update slider percentage text
+            document.getElementById('slider-percent').textContent = `${value}%`;
+        }
+        
+        function updateLegend() {
+            if (comparisonMode) {
+                document.querySelector('.year-legend').style.display = 'none';
+                document.querySelector('.comparison-legend').style.display = 'block';
+                document.querySelector('.change-detection-legend').style.display = 'none';
+            } else if (changeDetectionMode) {
+                document.querySelector('.year-legend').style.display = 'none';
+                document.querySelector('.comparison-legend').style.display = 'none';
+                document.querySelector('.change-detection-legend').style.display = 'block';
+            } else {
+                document.querySelector('.year-legend').style.display = 'block';
+                document.querySelector('.comparison-legend').style.display = 'none';
+                document.querySelector('.change-detection-legend').style.display = 'none';
+            }
+        }
+        
+        // Demographic Data Functions
+        function populateDemographicTable() {
+            const tableBody = document.getElementById('demographic-data');
+            const modalTableBody = document.getElementById('modal-demographic-data');
+            tableBody.innerHTML = '';
+            modalTableBody.innerHTML = '';
+            
+            demographicData.forEach(gov => {
+                const growth = (((gov[2024] - gov[1994]) / gov[1994]) * 100).toFixed(1);
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${gov.governorate}</td>
+                    <td>${gov[1994].toLocaleString()}</td>
+                    <td>${gov[1999].toLocaleString()}</td>
+                    <td>${gov[2004].toLocaleString()}</td>
+                    <td>${gov[2009].toLocaleString()}</td>
+                    <td>${gov[2014].toLocaleString()}</td>
+                    <td>${gov[2019].toLocaleString()}</td>
+                    <td>${gov[2024].toLocaleString()}</td>
+                `;
+                tableBody.appendChild(row);
+                
+                const modalRow = document.createElement('tr');
+                modalRow.innerHTML = `
+                    <td>${gov.governorate}</td>
+                    <td>${gov[1994].toLocaleString()}</td>
+                    <td>${gov[1999].toLocaleString()}</td>
+                    <td>${gov[2004].toLocaleString()}</td>
+                    <td>${gov[2009].toLocaleString()}</td>
+                    <td>${gov[2014].toLocaleString()}</td>
+                    <td>${gov[2019].toLocaleString()}</td>
+                    <td>${gov[2024].toLocaleString()}</td>
+                    <td>${growth}%</td>
+                `;
+                modalTableBody.appendChild(modalRow);
+            });
+        }
+        
+        function updateGovernorateSelector() {
+            const selector = document.getElementById('gov-selector');
+            // Clear existing options except the first one
+            while (selector.options.length > 1) {
+                selector.remove(1);
+            }
+            
+            // Add governorate options
+            demographicData.forEach(gov => {
+                if (gov.governorate !== "Tunisie") { // Skip the total for Tunisia
+                    const option = document.createElement('option');
+                    option.value = gov.governorate;
+                    option.textContent = gov.governorate;
+                    selector.appendChild(option);
+                }
+            });
+            
+            // Update the first option text
+            selector.options[0].textContent = translations[currentLang].allGovernorates;
+        }
+        
+        function createPopulationChart(selectedGov = 'all') {
+            const ctx = document.getElementById('population-chart').getContext('2d');
+            
+            // Destroy existing chart if it exists
+            if (populationChart) {
+                populationChart.destroy();
+            }
+            
+            const years = [1994, 1999, 2004, 2009, 2014, 2019, 2024];
+            
+            let datasets = [];
+            
+            if (selectedGov === 'all') {
+                // Show top 5 governorates by 2024 population
+                const topGovernorates = [...demographicData]
+                    .filter(gov => gov.governorate !== "Tunisie")
+                    .sort((a, b) => b[2024] - a[2024])
+                    .slice(0, 5);
+                
+                const colors = ['#1a4e8e', '#8fb5d9', '#e63946', '#2ca02c', '#9467bd'];
+                
+                topGovernorates.forEach((gov, index) => {
+                    datasets.push({
+                        label: gov.governorate,
+                        data: years.map(year => gov[year]),
+                        borderColor: colors[index % colors.length],
+                        backgroundColor: colors[index % colors.length] + '20',
+                        tension: 0.3,
+                        fill: false
+                    });
+                });
+            } else {
+                // Show selected governorate
+                const govData = demographicData.find(gov => gov.governorate === selectedGov);
+                if (govData) {
+                    datasets.push({
+                        label: selectedGov,
+                        data: years.map(year => govData[year]),
+                        borderColor: '#1a4e8e',
+                        backgroundColor: '#1a4e8e20',
+                        tension: 0.3,
+                        fill: false
+                    });
+                }
+            }
+            
+            // Create the chart
+            populationChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: years,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: selectedGov === 'all' ? 
+                                'Top 5 Governorates by Population' : 
+                                `Population Trend: ${selectedGov}`,
+                            font: {
+                                size: 14
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + context.parsed.y.toLocaleString();
+                                }
+                            }
+                        },
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                boxWidth: 12,
+                                font: {
+                                    size: 11
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: 'Population'
+                            },
+                            ticks: {
+                                callback: function(value) {
+                                    if (value >= 1000000) {
+                                        return (value / 1000000).toFixed(1) + 'M';
+                                    } else if (value >= 1000) {
+                                        return (value / 1000).toFixed(0) + 'K';
+                                    }
+                                    return value;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function createModalCharts() {
+            const ctx1 = document.getElementById('modal-chart1').getContext('2d');
+            const ctx2 = document.getElementById('modal-chart2').getContext('2d');
+            
+            // Destroy existing charts if they exist
+            if (modalChart1) {
+                modalChart1.destroy();
+            }
+            if (modalChart2) {
+                modalChart2.destroy();
+            }
+            
+            const years = [1994, 1999, 2004, 2009, 2014, 2019, 2024];
+            
+            // Chart 1: Top 5 governorates by population
+            const topGovernorates = [...demographicData]
+                .filter(gov => gov.governorate !== "Tunisie")
+                .sort((a, b) => b[2024] - a[2024])
+                .slice(0, 5);
+            
+            const colors = ['#1a4e8e', '#8fb5d9', '#e63946', '#2ca02c', '#9467bd'];
+            
+            const datasets1 = topGovernorates.map((gov, index) => ({
+                label: gov.governorate,
+                data: years.map(year => gov[year]),
+                borderColor: colors[index % colors.length],
+                backgroundColor: colors[index % colors.length] + '20',
+                tension: 0.3,
+                fill: false
+            }));
+            
+            // Chart 2: Growth comparison
+            const growthData = [...demographicData]
+                .filter(gov => gov.governorate !== "Tunisie")
+                .map(gov => ({
+                    governorate: gov.governorate,
+                    growth: (((gov[2024] - gov[1994]) / gov[1994]) * 100).toFixed(1)
+                }))
+                .sort((a, b) => b.growth - a.growth)
+                .slice(0, 10);
+            
+            // Create the charts
+            modalChart1 = new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: years,
+                    datasets: datasets1
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Top 5 Governorates by Population',
+                            font: {
+                                size: 14
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + context.parsed.y.toLocaleString();
+                                }
+                            }
+                        },
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                boxWidth: 12,
+                                font: {
+                                    size: 11
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: 'Population'
+                            },
+                            ticks: {
+                                callback: function(value) {
+                                    if (value >= 1000000) {
+                                        return (value / 1000000).toFixed(1) + 'M';
+                                    } else if (value >= 1000) {
+                                        return (value / 1000).toFixed(0) + 'K';
+                                    }
+                                    return value;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            modalChart2 = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: growthData.map(gov => gov.governorate),
+                    datasets: [{
+                        label: 'Population Growth (1994-2024)',
+                        data: growthData.map(gov => gov.growth),
+                        backgroundColor: growthData.map((gov, index) => {
+                            return index < 3 ? '#1a4e8e' : '#8fb5d9';
+                        }),
+                        borderColor: growthData.map((gov, index) => {
+                            return index < 3 ? '#143a6d' : '#729bc2';
+                        }),
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Top 10 Governorates by Growth Rate',
+                            font: {
+                                size: 14
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + context.parsed.y + '%';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Growth Percentage (%)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Event Listeners
+        document.getElementById('year-slider').addEventListener('input', function() {
+            const year = parseInt(this.value);
+            document.getElementById('year-input').value = year;
+            
+            // Update active year button
+            document.querySelectorAll('.year-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.year == year);
+            });
+            
+            displayYear(year);
+        });
+        
+        document.getElementById('year-input').addEventListener('change', function() {
+            let year = parseInt(this.value);
+            year = Math.min(2024, Math.max(2017, isNaN(year) ? 2017 : year));
+            this.value = year;
+            document.getElementById('year-slider').value = year;
+            
+            // Update active year button
+            document.querySelectorAll('.year-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.year == year);
+            });
+            
+            displayYear(year);
+        });
+        
+        document.getElementById('year-go').addEventListener('click', function() {
+            const input = document.getElementById('year-input');
+            let year = parseInt(input.value);
+            year = Math.min(2024, Math.max(2017, isNaN(year) ? 2017 : year));
+            input.value = year;
+            document.getElementById('year-slider').value = year;
+            
+            // Update active year button
+            document.querySelectorAll('.year-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.year == year);
+            });
+            
+            displayYear(year);
+        });
+        
+        // Year buttons
+        document.querySelectorAll('.year-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const year = parseInt(this.dataset.year);
+                
+                // Update active button
+                document.querySelectorAll('.year-btn').forEach(b => {
+                    b.classList.remove('active');
+                });
+                this.classList.add('active');
+                
+                // Update inputs
+                document.getElementById('year-input').value = year;
+                document.getElementById('year-slider').value = year;
+                
+                displayYear(year);
+            });
+        });
+        
+        // Mode selector
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const mode = this.dataset.mode;
+                
+                // Update active button
+                document.querySelectorAll('.mode-btn').forEach(b => {
+                    b.classList.remove('active');
+                });
+                this.classList.add('active');
+                
+                // Show/hide mode content
+                document.querySelectorAll('.mode-content').forEach(content => {
+                    content.style.display = 'none';
+                });
+                document.querySelector(`.${mode}-mode`).style.display = 'block';
+                
+                currentMode = mode;
+                
+                // If switching to demographic mode, open the modal
+                if (mode === 'demographic') {
+                    document.getElementById('demographic-modal').style.display = 'flex';
+                    createModalCharts();
+                } else if (mode === 'year') {
+                    // If switching back to year mode, display the current year
+                    displayYear(currentYear);
+                } else if (mode === 'change') {
+                    // If switching to change detection mode, reset any previous state
+                    document.getElementById('change-loading').style.display = 'none';
+                }
+            });
+        });
+        
+        // Compare button
+        document.getElementById('compare-btn').addEventListener('click', function() {
+            const year1 = parseInt(document.getElementById('compare-year1').value);
+            const year2 = parseInt(document.getElementById('compare-year2').value);
+            
+            if (year1 === year2) {
+                alert("Please select two different years for comparison.");
+                return;
+            }
+            
+            displayComparison(year1, year2);
+        });
+        
+        // Change detection button
+        document.getElementById('change-btn').addEventListener('click', function() {
+            const year1 = parseInt(document.getElementById('change-year1').value);
+            const year2 = parseInt(document.getElementById('change-year2').value);
+            
+            if (year1 === year2) {
+                alert("Please select two different years for change detection.");
+                return;
+            }
+            
+            detectChanges(year1, year2);
+        });
+        
+        // Comparison slider
+        document.getElementById('comparison-slider').addEventListener('input', function() {
+            updateComparisonLayers(parseInt(this.value));
+        });
+        
+        // Close comparison slider
+        document.getElementById('slider-close').addEventListener('click', function() {
+            document.getElementById('comparison-slider-container').style.display = 'none';
+            
+            // Switch back to year mode
+            document.querySelectorAll('.mode-btn').forEach(b => {
+                b.classList.remove('active');
+            });
+            document.querySelector('[data-mode="year"]').classList.add('active');
+            
+            document.querySelectorAll('.mode-content').forEach(content => {
+                content.style.display = 'none';
+            });
+            document.querySelector('.year-mode').style.display = 'block';
+            
+            // Display the current year
+            displayYear(currentYear);
+        });
+        
+        // Close modal
+        document.getElementById('modal-close').addEventListener('click', function() {
+            document.getElementById('demographic-modal').style.display = 'none';
+            
+            // Switch back to year mode
+            document.querySelectorAll('.mode-btn').forEach(b => {
+                b.classList.remove('active');
+                });
+            document.querySelector('[data-mode="year"]').classList.add('active');
+            
+            document.querySelectorAll('.mode-content').forEach(content => {
+                content.style.display = 'none';
+            });
+            document.querySelector('.year-mode').style.display = 'block';
+        });
+        
+        // Governorate selector change
+        document.getElementById('gov-selector').addEventListener('change', function() {
+            createPopulationChart(this.value);
+        });
+        
+        // Map Controls
+        document.getElementById('btn-zoom-in').addEventListener('click', () => map.zoomIn());
+        document.getElementById('btn-zoom-out').addEventListener('click', () => map.zoomOut());
+        
+        document.getElementById('btn-basemap').addEventListener('click', () => {
+            const basemaps = Object.keys(baseLayers);
+            const currentIndex = basemaps.indexOf(currentBasemap);
+            const nextIndex = (currentIndex + 1) % basemaps.length;
+            const nextBasemap = basemaps[nextIndex];
+            
+            baseLayers[currentBasemap].remove();
+            baseLayers[nextBasemap].addTo(map);
+            currentBasemap = nextBasemap;
+            
+            document.getElementById('btn-basemap').title = translations[currentLang].basemap;
+        });
+        
+        document.getElementById('btn-theme').addEventListener('click', () => {
+            const isDark = document.body.getAttribute('data-theme') === 'dark';
+            document.body.setAttribute('data-theme', isDark ? '' : 'dark');
+            document.getElementById('btn-theme').innerHTML = isDark ? 
+                '<i class="fas fa-moon"></i>' : '<i class="fas fa-sun"></i>';
+            document.getElementById('btn-theme').title = isDark ? 
+                translations[currentLang].theme : translations[currentLang].theme.replace('Mode', 'Light').replace('الوضع', 'النهاري');
+        });
+        
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+        
+        document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
+        document.getElementById('btn-print').addEventListener('click', () => window.print());
+        
+        // Notification button
+        document.getElementById('btn-notification').addEventListener('click', function() {
+            document.getElementById('notification-modal').style.display = 'flex';
+        });
+        
+        // Close notification modal
+        document.getElementById('notification-modal-close').addEventListener('click', function() {
+            document.getElementById('notification-modal').style.display = 'none';
+        });
+        
+        // Language Selector
+        document.querySelectorAll('#language-selector .lang-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                setLanguage(btn.dataset.lang);
+            });
+        });
+        
+        // Add Search Control
+        window.geocoderControl = L.Control.geocoder({
+            defaultMarkGeocode: false,
+            position: 'topleft',
+            placeholder: translations[currentLang].searchPlaceholder,
+            errorMessage: translations[currentLang].searchPlaceholder
+        })
+        .on('markgeocode', function(e) {
+            map.fitBounds(e.geocode.bbox);
+            L.marker(e.geocode.center).addTo(map)
+                .bindPopup(e.geocode.name)
+                .openPopup();
+        })
+        .addTo(map);
+        
+        // Load all years data in background
+        for (let year = 2017; year <= 2024; year++) {
+            loadYearData(year);
+        }
+        
+        // Initialize demographic data
+        populateDemographicTable();
+        updateGovernorateSelector();
+        createPopulationChart('all');
+        
+        // Initialize language
+        setLanguage('fr');
+        
+        // Initialize with 2017 data
+        displayYear(2017);
+    </script>
+</body>
+</html>
